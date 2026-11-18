@@ -12,6 +12,7 @@ As regras são as do core — não copie para cá, leia lá quando a tarefa toca
 - `.claude/rules/css-tokens.md` do core: só tokens shadcn no admin. **Exceção**: `shared/render/render-calendar.ts` é o
   CSS do PDF (medidas em pt e cores do modelo de 2026) e tem cor/pt/fonte crus de propósito — mexer nele muda o PDF
   oficial. Cores dos círculos de data na tela vêm da categoria (dado), não do tema.
+- `.claude/rules/ui-design.md` do core: telas que guiam — cor só para o que pede ação, uma ação principal por bloco, o secundário recolhido, um nível de caixa. Rode o checklist do fim da regra antes de entregar uma tela.
 - Schema: migration gerada com `drizzle-kit generate` (`drizzle.config.ts`), nunca editar `_journal.json` à mão.
 - Plugin não importa schema de outro plugin nem do core: ids de mídia e de usuário são texto solto, sem FK.
 
