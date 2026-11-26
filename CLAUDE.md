@@ -33,6 +33,10 @@ As regras são as do core — não copie para cá, leia lá quando a tarefa toca
   opcional) — mudar o formato de `PublicEvent`/`EventSector` quebra `venore-plugin-broadcast/runtime/calendarios-agenda.ts`.
 - **Capa de evento**: própria → `sectors.default_event_cover_media_id` → placeholder SVG (`shared/event-cover.ts`). A rota pública só
   entrega o id que o banco aponta (nunca um do request). O Broadcast usa `coverPath` como `coverUrl` do card.
+- **Herança de imagens/assinatura** (`resolveContent`): logo e foto do cabeçalho vazias = as do base (a foto leva o
+  enquadramento `headerImageCrop` junto); assinatura vazia = a do base, `signatureOff` desliga. "Iniciar próximo ano"
+  limpa a foto do cabeçalho (é o item trocado todo ano) e enviar para validação sem foto (nem herdada) é bloqueado.
+  Enquadramento: a conta é uma só, `shared/render/header-geometry.ts`, usada pelo render e pelo editor de arrastar.
 - **Herança**: o documento guarda só o que difere do base (marcações próprias e exclusões). A
   **revisão aprovada guarda o conteúdo resolvido** — o PDF publicado nunca depende do base de hoje. `outdatedSinceApproval`
   compara o resolvido de agora com a revisão.

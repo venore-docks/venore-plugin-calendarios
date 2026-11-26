@@ -1,15 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { CalendarContent } from "../../contracts/types";
+import { completeRangesOnly } from "../../shared/engine/ranges";
 import { renderPreviewAction } from "../admin/actions";
 
 // A4 em CSS px — o HTML da prévia é o mesmo que o Chromium imprime no PDF (shared/render).
 const PAGE_WIDTH = 794;
 const PAGE_HEIGHT = 1123;
 
-export function PreviewTab({ editionId, content }: { editionId: string; content: CalendarContent }) {
+export function PreviewTab({ editionId, content: edited }: { editionId: string; content: CalendarContent }) {
+  // Semestre/faixa pela metade (acabou de ser criado, data faltando) não vai ao servidor: a
+  // validação do documento recusaria tudo e a prévia sumiria enquanto a pessoa digita.
+  const content = useMemo(
+    () => ({ ...edited, periods: completeRangesOnly(edited.periods), semesters: completeRangesOnly(edited.semesters) }),
+    [edited],
+  );
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { MAX_CATEGORIES_PER_DATE, type CalendarContent, type DateRange, type DayMark, type MarkType } from "../contracts/types";
 import { daysInMonth, isValidIsoDate, isoDate, parseIsoDate, parseYearMonth } from "./engine/dates";
 import { nationalHolidays } from "./engine/holidays";
+import { rangeIssues } from "./engine/ranges";
 
 // Validação do documento inteiro no salvar (vem do editor, cliente). O texto é livre: o render
 // escapa tudo (shared/render/rich-text.ts). Cores vão direto pro CSS do PDF — só #rrggbb.
@@ -38,6 +39,10 @@ export const calendarContentSchema = z.object({
   subtitle: shortText,
   startMonth: isoMonth,
   headerImageMediaId: id.nullable(),
+  headerImageCrop: z
+    .object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100), zoom: z.number().min(1).max(4), aspect: z.number().positive().max(100) })
+    .nullable()
+    .optional(),
   logoMediaId: id.nullable(),
   theme: z.object({ primary: hexColor, accent: hexColor, header: hexColor, titleColor: hexColor.optional(), discColor: hexColor.optional() }),
   display: z.object({ legend: z.boolean(), monthNotes: z.boolean(), schoolDayCounts: z.boolean(), semesterTotals: z.boolean() }),
@@ -58,6 +63,7 @@ export const calendarContentSchema = z.object({
   semesters: z.array(dateRange).max(6),
   infoText: longText,
   signature: z.array(shortText).max(6),
+  signatureOff: z.boolean().optional(),
   noteOverrides: z.record(isoMonth, longText),
 }) satisfies z.ZodType<CalendarContent>;
 
@@ -80,10 +86,10 @@ export function canonicalJson(value: unknown): string {
 // "inválido"). null = nada a apontar.
 export function findContentProblem(content: CalendarContent): string | null {
   for (const [kind, ranges] of [["faixa do rodapé", content.periods], ["semestre", content.semesters]] as const) {
-    for (const range of ranges) {
-      const name = range.label.trim() || kind;
-      if (!range.start || !range.end) return `Preencha o início e o fim de “${name}”.`;
-      if (range.start > range.end) return `Em “${name}”, o fim vem antes do início.`;
+    const issues = rangeIssues(ranges);
+    for (const [index, range] of ranges.entries()) {
+      const issue = issues[index];
+      if (issue) return `Em “${range.label.trim() || kind}”: ${issue.charAt(0).toLowerCase()}${issue.slice(1)}`;
     }
   }
   const keys = new Set<string>();
@@ -183,6 +189,10 @@ export function carryContentToYear(
     marks: [...marks.values()].sort((left, right) => (left.date < right.date ? -1 : 1)),
     periods: content.periods.map(shiftRange),
     semesters: content.semesters.map(shiftRange),
+    // A foto do cabeçalho é o item trocado todo ano: o ano novo nasce sem ela (aviso na prévia e
+    // envio para validação bloqueado) em vez de repetir a do ano passado sem ninguém notar.
+    headerImageMediaId: null,
+    headerImageCrop: null,
     noteOverrides: {},
   };
 }

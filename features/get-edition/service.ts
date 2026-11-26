@@ -1,6 +1,9 @@
+import { and, desc, eq, lt } from "drizzle-orm";
+import { db } from "@venore/plugin-sdk";
 import { listUsers } from "@venore/plugin-sdk/auth";
 import { beginOperation, endOperation } from "@venore/plugin-sdk/observability";
 import { canSeeWorkInProgress, capsFor, type Actor } from "../../shared/access";
+import { calEditions } from "../../database/schema";
 import { isSameContent } from "../../shared/content-schema";
 import {
   findBaseContent,
@@ -43,6 +46,17 @@ export async function getEdition(actor: Actor, input: GetEditionInput): Promise<
     listUsers(),
   ]);
 
+  // Foto do cabeçalho do ano anterior deste calendário (botão "Reaproveitar a de AAAA").
+  const [previous] = await db
+    .select({ year: calEditions.year, content: calEditions.content })
+    .from(calEditions)
+    .where(and(eq(calEditions.calendarId, calendar.id), lt(calEditions.year, edition.year)))
+    .orderBy(desc(calEditions.year))
+    .limit(1);
+  const previousCover = previous?.content.headerImageMediaId
+    ? { year: previous.year, mediaId: previous.content.headerImageMediaId, crop: previous.content.headerImageCrop ?? null }
+    : null;
+
   const resolved = resolveContent(edition.content, baseContent);
   // Só compara com a revisão validada quando a edição ainda está nela (rascunho tem o próprio
   // histórico de edições e não "defasa").
@@ -62,6 +76,7 @@ export async function getEdition(actor: Actor, input: GetEditionInput): Promise<
       caps,
       resolved,
       baseContent,
+      previousCover,
       baseHasEdition: baseContent !== null,
       outdatedSinceApproval,
       events: events.map((event) => ({

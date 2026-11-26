@@ -145,6 +145,8 @@ describe("calendários — fluxo (PGlite)", () => {
       markTypes: [{ key: "sabado-letivo", label: "Sábado Letivo", color: "#00697f", effect: "on", legend: true }],
       marks: [{ date: "2026-03-14", type: "sabado-letivo" }],
       semesters: [{ label: "1º Semestre", start: "2026-02-02", end: "2026-07-03" }],
+      // Sem foto do cabeçalho o envio para validação é bloqueado (ver o teste do ano seguinte).
+      headerImageMediaId: "media-capa-2026",
     };
     edition = ok(await saveEditionHandler({ editionId: edition.id, expectedVersion: 1, content }));
     expect(edition.version).toBe(2);
@@ -241,6 +243,13 @@ describe("calendários — fluxo (PGlite)", () => {
     expect(nextChild).toMatchObject({ year: 2027, status: "draft" });
     expect(nextChild.content.marks).toEqual([]);
     expect(nextChild.content.yearText).toBe("2027");
+    // A foto do cabeçalho é trocada todo ano: o ano novo nasce sem ela, e sem ela não vai para validação.
+    expect(nextChild.content.headerImageMediaId).toBeNull();
+    expect(await submitEditionHandler({ editionId: nextChild.id, expectedVersion: nextChild.version })).toMatchObject({
+      error: { code: "calendarios.missing_cover" },
+    });
+    // A view oferece reaproveitar a foto do ano anterior.
+    expect(ok(await getEditionHandler({ editionId: nextChild.id })).previousCover).toMatchObject({ year: 2026, mediaId: "media-capa-2026" });
 
     const nextBase = ok(await startNextYearHandler({ calendarId: base.id }));
     expect(nextBase.content.marks.find((mark) => mark.label === "Carnaval")?.date).toBe("2027-02-09");

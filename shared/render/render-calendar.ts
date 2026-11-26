@@ -5,6 +5,7 @@ import { groupMarksByDate, legendTypes } from "../engine/resolve";
 import { countSchoolDays } from "../engine/school-days";
 import { circleBackground } from "./circle";
 import { MONTSERRAT_FONT_FACES } from "./fonts.generated";
+import { headerFrame, PAGE_WIDTH, placeCover } from "./header-geometry";
 import { escapeHtml, renderRichText } from "./rich-text";
 
 // O calendário do modelo de 2026 (PDFs do marketing do Colégio Erasto Gaertner e da Faculdade
@@ -24,19 +25,16 @@ export type RenderAssets = {
   logo: string | null;
 };
 
-const PAGE_WIDTH = 595.276;
 const PAGE_HEIGHT = 841.89;
 const COLUMN_X = [28.35, 166.54, 304.72, 442.91];
 const BLOCK_WIDTH = 124.02;
 const CONTENT_WIDTH = 538.58;
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
+// Altura da foto e onda do cabeçalho: header-geometry.ts (a mesma conta do editor de enquadramento).
 type Mode = {
   notes: boolean;
-  // Cabeçalho (silhueta da foto, título) sobe este tanto no modo com notas.
-  headerShift: number;
   cellPitch: number;
-  photoHeight: number;
   disc: { x: number; y: number; r: number };
   titleTop: number;
   subtitleTop: number;
@@ -47,9 +45,7 @@ type Mode = {
 
 const COMPACT: Mode = {
   notes: false,
-  headerShift: 0,
   cellPitch: 17.43,
-  photoHeight: 143.6,
   disc: { x: 122.5, y: 82, r: 45.5 },
   titleTop: 134.45,
   subtitleTop: 162.56,
@@ -58,9 +54,7 @@ const COMPACT: Mode = {
 };
 const WITH_NOTES: Mode = {
   notes: true,
-  headerShift: -22.68,
   cellPitch: 18.1,
-  photoHeight: 121.0,
   disc: { x: 122.25, y: 64.85, r: 44.75 },
   titleTop: 111.78,
   subtitleTop: 139.88,
@@ -131,7 +125,7 @@ export function renderCalendarDocument(content: CalendarContent, assets: RenderA
 
   const { ys: rowYs, noteScale } = monthRowPositions(content, mode, months);
   const pieces = [
-    renderHeader(mode, assets, primary),
+    renderHeader(content, mode, assets, primary),
     renderTitle(content, mode, titleColor, accent),
     renderDisc(mode, assets, discColor),
     ...months.map((month, index) => renderMonth(content, mode, month, firstYear, index, rowYs, noteScale, counts.perMonth, typesByDate, typeByKey, { primary, header })),
@@ -153,15 +147,28 @@ export function renderCalendarDocument(content: CalendarContent, assets: RenderA
 </html>`;
 }
 
-// Silhueta do cabeçalho: foto recortada por uma onda (curva de Bézier medida no PDF). Sem foto, a
-// silhueta fica chapada na cor principal.
-function renderHeader(mode: Mode, assets: RenderAssets, primary: string): string {
-  const base = 125.49 + mode.headerShift;
-  const wave = `M0,-30 H${PAGE_WIDTH} V${base} C${PAGE_WIDTH},${base} 476.76,${base + 40.8} 297.64,${base} C99.17,${base - 45.22} 0,${base} 0,${base} Z`;
-  const picture = assets.header
-    ? `<image href="${escapeHtml(assets.header)}" x="0" y="0" width="${PAGE_WIDTH}" height="${mode.photoHeight}" preserveAspectRatio="xMidYMid slice" clip-path="url(#wave)"/>`
-    : `<path d="${wave}" fill="${primary}"/>`;
-  return `<svg class="hdr" width="${PAGE_WIDTH}pt" height="170pt" viewBox="0 0 ${PAGE_WIDTH} 170"><defs><clipPath id="wave"><path d="${wave}"/></clipPath></defs>${picture}</svg>`;
+// Silhueta do cabeçalho: foto recortada por uma onda (curva de Bézier medida no PDF), posicionada
+// pelo enquadramento salvo. Sem foto, a silhueta fica chapada na cor principal com um aviso — o
+// mesmo na prévia, no PDF e no PNG (enviar para validação é bloqueado sem foto, então o aviso não
+// chega a um arquivo publicado).
+export const MISSING_COVER_TEXT = "Defina a foto do cabeçalho do ano";
+
+function renderHeader(content: CalendarContent, mode: Mode, assets: RenderAssets, primary: string): string {
+  const frame = headerFrame(mode.notes);
+  let picture: string;
+  if (assets.header) {
+    const href = escapeHtml(assets.header);
+    // "slice" também no posicionado: se a proporção salva não bater com a foto, ela corta em vez de distorcer.
+    const placed = placeCover(frame.width, frame.photoHeight, content.headerImageCrop) ?? { x: 0, y: 0, width: frame.width, height: frame.photoHeight };
+    picture = `<image href="${href}" x="${placed.x}" y="${placed.y}" width="${placed.width}" height="${placed.height}" preserveAspectRatio="xMidYMid slice" clip-path="url(#wave)"/>`;
+  } else {
+    // À direita do disco da logo, no meio da faixa.
+    const textX = (mode.disc.x + mode.disc.r + frame.width) / 2;
+    picture =
+      `<path d="${frame.wave}" fill="${primary}"/>` +
+      `<text x="${textX}" y="${mode.disc.y + 4}" text-anchor="middle" font-family="Montserrat, Helvetica, sans-serif" font-weight="600" font-size="12" fill="#fff">${escapeHtml(MISSING_COVER_TEXT)}</text>`;
+  }
+  return `<svg class="hdr" width="${PAGE_WIDTH}pt" height="170pt" viewBox="0 0 ${PAGE_WIDTH} 170"><defs><clipPath id="wave"><path d="${frame.wave}"/></clipPath></defs>${picture}</svg>`;
 }
 
 function renderTitle(content: CalendarContent, mode: Mode, titleColor: string, accent: string): string {

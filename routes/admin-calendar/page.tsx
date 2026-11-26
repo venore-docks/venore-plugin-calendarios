@@ -18,7 +18,18 @@ export default async function CalendarEditorPage({ params }: { params: Promise<{
   const view = result.data;
 
   // Miniaturas da foto do cabeçalho e do logo (o documento guarda só o id).
-  const ids = [view.edition.content.headerImageMediaId, view.edition.content.logoMediaId].filter((id): id is string => Boolean(id));
+  // Inclui as herdadas do base e a foto do ano anterior (para o botão "Reaproveitar").
+  const ids = [
+    ...new Set(
+      [
+        view.edition.content.headerImageMediaId,
+        view.edition.content.logoMediaId,
+        view.baseContent?.headerImageMediaId,
+        view.baseContent?.logoMediaId,
+        view.previousCover?.mediaId,
+      ].filter((id): id is string => Boolean(id)),
+    ),
+  ];
   const urls = ids.length > 0 ? await getMediaAssetUrls({ ids, displayWidth: 320 }) : null;
   const media: Record<string, string> = urls?.success ? urls.data : {};
 

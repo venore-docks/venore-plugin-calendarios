@@ -79,7 +79,9 @@ export async function seedCalendarios2026(): Promise<OperationResult<void>> {
         .insert(calCalendars)
         .values({ sectorId: sectorId.get("colegio-erasto-gaertner")!, slug: BASE_SLUG, name: "Calendário base", isBase: true, sortOrder: 0 })
         .returning();
-      await insertEdition(baseRow!.id, year, base);
+      // A logo do Colégio é o padrão institucional: fica no base e os calendários herdam (o upload
+      // por calendário vira opcional). A foto do cabeçalho continua em cada calendário.
+      await insertEdition(baseRow!.id, year, { ...base, logoMediaId: mediaByKey.get(erasto[0]!.logo) ?? null });
 
       for (const [index, calendar] of erasto.entries()) {
         const [row] = await tx

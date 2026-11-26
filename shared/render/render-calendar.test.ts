@@ -73,3 +73,59 @@ describe("renderCalendarDocument", () => {
     expect(html.match(/dias letivos/g)).toHaveLength(1);
   });
 });
+
+describe("foto do cabecalho, logo e assinatura", () => {
+  const photo = { header: "data:image/jpeg;base64,AAAA", logo: "data:image/png;base64,BBBB" };
+
+  it("sem foto: faixa na cor principal com o aviso (igual na previa e no PDF, que usam este HTML)", () => {
+    const html = body(content());
+    expect(html).toContain("Defina a foto do cabeçalho do ano");
+    expect(html).not.toContain("<image");
+  });
+
+  it("com foto: sem aviso e a foto entra recortada pela onda", () => {
+    const html = body(content(), photo);
+    expect(html).not.toContain("Defina a foto do cabeçalho do ano");
+    expect(html).toContain('<image href="data:image/jpeg;base64,AAAA"');
+    expect(html).toContain('clip-path="url(#wave)"');
+  });
+
+  it("enquadramento salvo posiciona a foto (mesma conta do editor); sem ele, centraliza no quadro", () => {
+    const centered = body(content(), photo);
+    expect(centered).toContain('x="0" y="0" width="595.276" height="143.6"');
+    const framed = body(content({ headerImageCrop: { x: 0, y: 0, zoom: 2, aspect: 1 } }), photo);
+    expect(framed).not.toContain('x="0" y="0" width="595.276" height="143.6"');
+    expect(framed).toContain('width="1190.552"');
+  });
+
+  it("logo aparece no disco sobre a foto; sem logo, sem disco", () => {
+    expect(body(content(), photo)).toContain('class="disc"');
+    expect(body(content(), photo)).toContain('src="data:image/png;base64,BBBB"');
+    expect(body(content(), { header: photo.header, logo: null })).not.toContain('class="disc"');
+  });
+
+  it("assinatura preenchida: linha em branco acima, nome e cargo abaixo; vazia: nada", () => {
+    const signed = body(content({ signature: ["Hartmut August", "Ato nº 03/2020", "Diretor"] }));
+    expect(signed).toContain('class="sign-rule"');
+    const rule = signed.indexOf('class="sign-rule"');
+    expect(signed.indexOf("Hartmut August")).toBeGreaterThan(rule);
+    expect(signed.indexOf("Diretor")).toBeGreaterThan(signed.indexOf("Hartmut August"));
+    expect(body(content({ signature: [] }))).not.toContain('class="sign-rule"');
+    expect(body(content({ signature: ["  "] }))).not.toContain('class="sign-rule"');
+  });
+
+  it("modo com notas tambem desenha a linha de assinatura", () => {
+    const html = body(content({ signature: ["Diretor"], display: { legend: false, monthNotes: true, schoolDayCounts: true, semesterTotals: true } }));
+    expect(html).toContain('class="sign-rule"');
+  });
+
+  it("totais e dias letivos por mes aparecem com semestres validos", () => {
+    const html = body(content());
+    expect(html).toContain("TOTAL DE DIAS LETIVOS");
+    expect(html).toContain("dias letivos");
+  });
+
+  it("semestre vazio nao lanca no render (so nao mostra totais para ele)", () => {
+    expect(() => body(content({ semesters: [{ label: "", start: "", end: "" }], periods: [{ label: "", start: "", end: "" }] }))).not.toThrow();
+  });
+});

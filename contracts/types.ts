@@ -68,6 +68,12 @@ export type CalendarDisplay = {
   semesterTotals: boolean;
 };
 
+// Enquadramento da foto do cabeçalho, independente do tamanho da página:
+// - x, y: 0-100, como `object-position` (0 = encostada à esquerda/topo, 50 = centro);
+// - zoom: 1 = o mínimo que cobre o cabeçalho inteiro, até 4;
+// - aspect: largura / altura da foto, lido no editor (sem ele não dá para posicionar sem distorcer).
+export type HeaderCrop = { x: number; y: number; zoom: number; aspect: number };
+
 export type CalendarContent = {
   // "CALENDÁRIO" + ano (em destaque) + subtítulo ("ENSINO FUNDAMENTAL I").
   title: string;
@@ -76,7 +82,12 @@ export type CalendarContent = {
   // Primeiro mês exibido, YYYY-MM. São sempre 12 meses (o EaD da Fidelis começa em fevereiro).
   startMonth: string;
   // Ids de mídia (texto solto, sem FK), categoria restrita do plugin.
+  // Herança: vazio (null) = usa a do calendário-base no mesmo ano. A logo é o padrão institucional
+  // (fica no base); a foto do cabeçalho é de cada calendário e é trocada todo ano.
   headerImageMediaId: string | null;
+  // Enquadramento da foto do cabeçalho (arrastar/zoom no editor). Ausente = centralizada. Vai junto
+  // com a foto: herdou a foto do base, herdou o enquadramento dela.
+  headerImageCrop?: HeaderCrop | null;
   logoMediaId: string | null;
   theme: CalendarTheme;
   display: CalendarDisplay;
@@ -89,8 +100,11 @@ export type CalendarContent = {
   semesters: DateRange[];
   // Texto da caixa "INÍCIO E TÉRMINO DE AULAS". Aceita <b>, <i>, <u> e quebra de linha.
   infoText: string;
-  // Linhas da assinatura ("Hartmut August", "Ato nº 03/2020", "Diretor").
+  // Linhas da assinatura ("Hartmut August", "Ato nº 03/2020", "Diretor"), impressas sob uma linha
+  // em branco para assinar à mão. Vazio = usa a do calendário-base (o diretor muda raramente).
   signature: string[];
+  // true = não imprime assinatura nenhuma, nem a herdada do base.
+  signatureOff?: boolean;
   // Substitui, para um mês (YYYY-MM), as notas geradas das marcações.
   noteOverrides: Record<string, string>;
 };

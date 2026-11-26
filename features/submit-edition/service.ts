@@ -3,7 +3,7 @@ import { db } from "@venore/plugin-sdk";
 import { beginOperation, endOperation } from "@venore/plugin-sdk/observability";
 import { calEditions } from "../../database/schema";
 import { requireCap, type Actor } from "../../shared/access";
-import { loadEditionContext, recordEditionEvent, toEditionRecord } from "../../shared/edition-store";
+import { loadEditionContext, recordEditionEvent, resolveEditionContent, toEditionRecord } from "../../shared/edition-store";
 import { failure } from "../../shared/results";
 import type { SubmitEditionInput, SubmitEditionResult } from "./types";
 
@@ -20,6 +20,13 @@ export async function submitEdition(actor: Actor, input: SubmitEditionInput): Pr
   if (!allowed.success) return finish(allowed);
   if (context.calendar.isBase) {
     return finish(failure("base_not_submitted", "O calendário-base não passa por validação: ele alimenta os calendários que herdam dele."));
+  }
+
+  // A foto do cabeçalho é o que se troca todo ano: sem ela (nem a do base) o PDF sairia com a faixa
+  // azul e o aviso — não vai para validação.
+  const resolved = await resolveEditionContent(context.calendar, context.edition);
+  if (!resolved.headerImageMediaId) {
+    return finish(failure("missing_cover", `Falta a foto do cabeçalho de ${context.edition.year}. Defina em Página > Imagens e salve.`));
   }
 
   const updated = await db.transaction(async (tx) => {

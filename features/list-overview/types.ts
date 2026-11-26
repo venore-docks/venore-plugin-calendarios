@@ -10,6 +10,8 @@ export type EditionSummary = {
   // Há PDF/PNG publicado (mesmo que a edição tenha voltado a rascunho depois).
   hasPublished: boolean;
   publishedAt: Date | null;
+  // Sem foto do cabeçalho (nem a herdada do base): o PDF sairia com o aviso, e não dá para enviar para validação.
+  missingCover: boolean;
 };
 
 export type CalendarOverview = CalendarRecord & {

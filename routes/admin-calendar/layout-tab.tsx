@@ -4,14 +4,20 @@ import { useRef, useTransition } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Switch, Textarea } from "@venore/plugin-sdk/ui";
-import type { CalendarContent, CalendarDisplay } from "../../contracts/types";
+import type { CalendarContent, CalendarDisplay, HeaderCrop } from "../../contracts/types";
 import { monthsFrom } from "../../shared/engine/dates";
 import { buildMonthNotes } from "../../shared/engine/notes";
 import { uploadFileAction } from "../admin/actions";
+import { HeaderCropEditor } from "./header-crop-editor";
 
 type Props = {
   content: CalendarContent;
   resolved: CalendarContent;
+  baseContent: CalendarContent | null;
+  baseName: string | null;
+  year: number;
+  // Foto do cabeçalho do ano anterior (botão "Reaproveitar").
+  previousCover: { year: number; mediaId: string; crop: HeaderCrop | null } | null;
   media: Record<string, string>;
   onMedia: (id: string, url: string) => void;
   onChange: (next: CalendarContent) => void;
@@ -43,6 +49,9 @@ function ImageField({
   onPicked,
   onClear,
   readOnly,
+  inheritedFrom,
+  uploadLabel,
+  extraActions,
 }: {
   label: string;
   hint: string;
@@ -51,6 +60,10 @@ function ImageField({
   onPicked: (id: string, url: string) => void;
   onClear: () => void;
   readOnly: boolean;
+  // Nome do calendário de onde a imagem vem quando este não tem a sua (null = não herda).
+  inheritedFrom?: string | null;
+  uploadLabel?: string;
+  extraActions?: React.ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
@@ -92,10 +105,11 @@ function ImageField({
                 event.target.value = "";
               }}
             />
-            <Button size="sm" variant="outline" disabled={pending} onClick={() => input.current?.click()}>
+            <Button size="sm" variant={mediaId || inheritedFrom ? "outline" : "default"} disabled={pending} onClick={() => input.current?.click()}>
               <ImagePlus className="size-4" />
-              {mediaId ? "Trocar" : "Enviar"}
+              {uploadLabel ?? (mediaId || inheritedFrom ? "Trocar" : "Enviar")}
             </Button>
+            {extraActions}
             {mediaId && (
               <Button size="sm" variant="ghost" onClick={onClear}>
                 <Trash2 className="size-4" />
@@ -105,14 +119,19 @@ function ImageField({
           </div>
         )}
       </div>
+      {inheritedFrom && !mediaId && <p className="text-xs font-medium">Herdada de “{inheritedFrom}”. Envie outra para usar só neste calendário.</p>}
       <p className="text-xs text-muted-foreground">{hint}</p>
     </div>
   );
 }
 
-export function LayoutTab({ content, resolved, media, onMedia, onChange, readOnly }: Props) {
+export function LayoutTab({ content, resolved, baseContent, baseName, year, previousCover, media, onMedia, onChange, readOnly }: Props) {
   const set = <K extends keyof CalendarContent>(key: K, value: CalendarContent[K]) => onChange({ ...content, [key]: value });
   const months = monthsFrom(content.startMonth);
+  // Foto que vale (própria ou herdada do base) e se é a herdada.
+  const coverId = resolved.headerImageMediaId;
+  const coverUrl = coverId ? media[coverId] : undefined;
+  const inheritsCover = !content.headerImageMediaId && Boolean(baseContent?.headerImageMediaId);
 
   return (
     <div className="space-y-6">
@@ -139,26 +158,60 @@ export function LayoutTab({ content, resolved, media, onMedia, onChange, readOnl
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Imagens</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            A logo é a do colégio e vem do calendário-base. A foto do cabeçalho é a única coisa que se troca todo ano.
+          </p>
         </CardHeader>
-        <CardContent className="grid gap-6 md:grid-cols-2">
-          <ImageField
-            label="Foto do cabeçalho"
-            hint="Ocupa o topo da página, de ponta a ponta. Use uma foto larga (proporção ≈ 5:1 a 4:1), mínimo 1800 px de largura."
-            mediaId={content.headerImageMediaId}
-            url={content.headerImageMediaId ? media[content.headerImageMediaId] : undefined}
-            readOnly={readOnly}
-            onPicked={(id, url) => {
-              onMedia(id, url);
-              set("headerImageMediaId", id);
-            }}
-            onClear={() => set("headerImageMediaId", null)}
-          />
+        <CardContent className="space-y-6">
+          <div className="space-y-3">
+            <ImageField
+              label={`Foto do cabeçalho de ${year}`}
+              hint="Ocupa o topo da página, de ponta a ponta. Use uma foto larga (proporção ≈ 5:1 a 4:1), mínimo 1800 px de largura."
+              mediaId={content.headerImageMediaId}
+              url={coverId ? media[coverId] : undefined}
+              readOnly={readOnly}
+              inheritedFrom={inheritsCover ? baseName : null}
+              uploadLabel={!coverId ? `Enviar foto de ${year}` : undefined}
+              onPicked={(id, url) => {
+                onMedia(id, url);
+                // Foto nova: o enquadramento recomeça centralizado.
+                onChange({ ...content, headerImageMediaId: id, headerImageCrop: null });
+              }}
+              onClear={() => onChange({ ...content, headerImageMediaId: null, headerImageCrop: null })}
+              extraActions={
+                !coverId && previousCover ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => onChange({ ...content, headerImageMediaId: previousCover.mediaId, headerImageCrop: previousCover.crop })}
+                  >
+                    Reaproveitar a de {previousCover.year}
+                  </Button>
+                ) : null
+              }
+            />
+            {!coverId && (
+              <p role="alert" className="text-sm font-medium text-destructive">
+                Defina a foto do cabeçalho do ano: sem ela a prévia mostra um aviso e o calendário não pode ser enviado para validação.
+              </p>
+            )}
+            {coverId && coverUrl && !inheritsCover && (
+              <HeaderCropEditor
+                url={coverUrl}
+                crop={content.headerImageCrop ?? null}
+                monthNotes={content.display.monthNotes}
+                readOnly={readOnly}
+                onChange={(crop) => set("headerImageCrop", crop)}
+              />
+            )}
+          </div>
           <ImageField
             label="Logo"
-            hint="Aparece no círculo branco sobre a foto. Prefira PNG com fundo transparente."
+            hint="Aparece no círculo sobre a foto (na cor principal do calendário). Prefira PNG com fundo transparente."
             mediaId={content.logoMediaId}
-            url={content.logoMediaId ? media[content.logoMediaId] : undefined}
+            url={resolved.logoMediaId ? media[resolved.logoMediaId] : undefined}
             readOnly={readOnly}
+            inheritedFrom={!content.logoMediaId && baseContent?.logoMediaId ? baseName : null}
             onPicked={(id, url) => {
               onMedia(id, url);
               set("logoMediaId", id);
@@ -218,14 +271,30 @@ export function LayoutTab({ content, resolved, media, onMedia, onChange, readOnl
           <Field label="Caixa “Início e término de aulas”" hint="Aceita <b>negrito</b>, <i>itálico</i> e <u>sublinhado</u>. Uma linha por parágrafo. Vazio = sem caixa.">
             <Textarea rows={7} value={content.infoText} disabled={readOnly} onChange={(event) => set("infoText", event.target.value)} />
           </Field>
-          <Field label="Assinatura" hint="Uma linha por item (nome, ato, cargo). Vazio = sem assinatura.">
-            <Textarea
-              rows={7}
-              value={content.signature.join("\n")}
-              disabled={readOnly}
-              onChange={(event) => set("signature", event.target.value.split("\n").slice(0, 6))}
-            />
-          </Field>
+          <div className="space-y-3">
+            <Field
+              label="Assinatura"
+              hint={
+                baseContent && baseContent.signature.some((line) => line.trim())
+                  ? `Uma linha por item (nome, ato, cargo), impressa sob uma linha para assinar à mão. Vazio = usa a de “${baseName ?? "calendário-base"}”.`
+                  : "Uma linha por item (nome, ato, cargo), impressa sob uma linha para assinar à mão. Vazio = sem assinatura."
+              }
+            >
+              <Textarea
+                rows={5}
+                value={content.signature.join("\n")}
+                disabled={readOnly || Boolean(content.signatureOff)}
+                placeholder={baseContent?.signature.join("\n")}
+                onChange={(event) => set("signature", event.target.value.split("\n").slice(0, 6))}
+              />
+            </Field>
+            {baseContent && (
+              <label className="flex items-center gap-3 text-sm">
+                <Switch checked={Boolean(content.signatureOff)} disabled={readOnly} onCheckedChange={(checked) => set("signatureOff", checked)} />
+                <span>Não imprimir assinatura neste calendário</span>
+              </label>
+            )}
+          </div>
         </CardContent>
       </Card>
 

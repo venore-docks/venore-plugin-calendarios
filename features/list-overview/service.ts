@@ -23,6 +23,8 @@ export async function listOverview(actor: Actor): Promise<ListOverviewResult> {
         updatedAt: calEditions.updatedAt,
         publishedPdfMediaId: calEditions.publishedPdfMediaId,
         publishedAt: calEditions.publishedAt,
+        // Só o id da foto do cabeçalho (o documento inteiro seria pesado para a lista).
+        coverMediaId: sql<string | null>`${calEditions.content}->>'headerImageMediaId'`,
       })
       .from(calEditions)
       .orderBy(desc(calEditions.year)),
@@ -33,6 +35,8 @@ export async function listOverview(actor: Actor): Promise<ListOverviewResult> {
   ]);
 
   const memberCountBySector = new Map(memberCounts.map((row) => [row.sectorId, row.total]));
+  // Foto do cabeçalho herdada: a do base no mesmo ano, quando o calendário não tem a sua.
+  const coverOf = (calendarId: string, year: number) => editions.find((edition) => edition.calendarId === calendarId && edition.year === year)?.coverMediaId ?? null;
   const calendarNameById = new Map(calendars.map((calendar) => [calendar.id, calendar.name]));
 
   const overview: SectorOverview[] = [];
@@ -57,6 +61,7 @@ export async function listOverview(actor: Actor): Promise<ListOverviewResult> {
             updatedAt: edition.updatedAt,
             hasPublished: edition.publishedPdfMediaId !== null,
             publishedAt: edition.publishedAt,
+            missingCover: !calendar.isBase && !edition.coverMediaId && !(calendar.baseCalendarId && coverOf(calendar.baseCalendarId, edition.year)),
           })),
       }))
       .filter((calendar) => seesWork || calendar.editions.length > 0);

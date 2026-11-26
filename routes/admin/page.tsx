@@ -117,6 +117,7 @@ export default async function CalendariosAdminPage() {
                           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                             <span className="font-medium text-foreground">{latest.year}</span>
                             {!calendar.isBase && <EditionStatusBadge status={latest.status} />}
+                            {latest.missingCover && canSeeWorkInProgress(sector.caps) && <Badge variant="outline">Sem foto do ano</Badge>}
                             <span>atualizado em {formatDateTime(latest.updatedAt)}</span>
                           </div>
                         ) : (

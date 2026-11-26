@@ -1,5 +1,6 @@
 import type { CalendarContent, MarkEffect } from "../../contracts/types";
 import { addDays, isWithin, parseIsoDate, weekdayOf } from "./dates";
+import { isCompleteRange } from "./ranges";
 
 export type SchoolDayCounts = {
   // "2026-02" -> 17. Meses sem nenhum dia letivo não aparecem (no impresso não mostram contagem).
@@ -38,6 +39,9 @@ export function countSchoolDays(content: CalendarContent): SchoolDayCounts {
 
   const counted = new Set<string>();
   const perSemester = content.semesters.map((semester) => {
+    // Semestre recém-criado ou pela metade (data vazia/inválida, fim antes do início) conta 0 — a
+    // tela de edição renderiza durante a digitação e não pode lançar.
+    if (!isCompleteRange(semester)) return 0;
     let total = 0;
     for (let date = semester.start; date <= semester.end; date = addDays(date, 1)) {
       if (!isSchoolDay(date, effectByDate.get(date))) continue;
@@ -62,6 +66,6 @@ function isSchoolDay(date: string, effect: MarkEffect | undefined): boolean {
 
 // Para a tela de edição: este dia entra na contagem?
 export function isCountedSchoolDay(content: CalendarContent, date: string): boolean {
-  if (!content.semesters.some((semester) => isWithin(date, semester.start, semester.end))) return false;
+  if (!content.semesters.some((semester) => isCompleteRange(semester) && isWithin(date, semester.start, semester.end))) return false;
   return isSchoolDay(date, effectsByDate(content).get(date));
 }

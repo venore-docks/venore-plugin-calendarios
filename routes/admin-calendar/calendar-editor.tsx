@@ -190,6 +190,10 @@ export function CalendarEditor({ view, initialMedia }: Props) {
           <LayoutTab
             content={content}
             resolved={resolved}
+            baseContent={baseContent}
+            baseName={view.baseCalendar?.name ?? null}
+            year={edition.year}
+            previousCover={view.previousCover}
             media={media}
             onMedia={(id, url) => setMedia((current) => ({ ...current, [id]: url }))}
             onChange={setContent}
