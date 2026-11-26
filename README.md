@@ -129,8 +129,10 @@ Os eventos aparecem em **Próximos eventos** na página `/calendarios` e aliment
 `shared/pdf/` — Chromium headless (`puppeteer-core`), mesma página para o PDF (A4, `@page`) e para o PNG
 (2,5×, ≈ 1985×2806 px). Mesma configuração do plugin Listas de materiais:
 
-- **Vercel / Linux**: `@sparticuz/chromium-min` baixa o pack do Chromium na primeira execução de cada
-  instância fria (~60 MB, GitHub Releases) para `/tmp`. `CALENDARIOS_CHROMIUM_PACK_URL` troca a origem.
+- **Linux (Vercel, Coolify, Docker)**: `@sparticuz/chromium` traz o Chromium dentro do pacote npm (~70 MB,
+  instalado com o plugin; nada é baixado em execução) e o descompacta em `/tmp` na primeira chamada. As
+  bibliotecas do sistema que ele precisa (libnss3, libnspr4, libexpat) vão no mesmo pacote; `shared/pdf/browser.ts`
+  as ativa fora da AWS. Se `/tmp/chromium` já existir de uma versão antiga sem elas, reinicie o container.
   Recomendado: função com ≥ 1 GB de memória.
 - **Dev local (Windows/macOS)**: Chrome/Edge instalado; `CALENDARIOS_CHROME_PATH` força um binário.
 - O HTML vai ao navegador sem rede (fonte e imagens embutidas; texto escapado — só `<b>`, `<i>`, `<u>` e quebras

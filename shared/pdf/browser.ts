@@ -4,13 +4,21 @@ import type { Browser } from "puppeteer-core";
 // Chromium headless pra imprimir o calendário (PDF) e tirar o PNG — mesmo motor do plugin Listas de
 // materiais, então o PDF e a imagem saem idênticos.
 //
-// - Linux (Vercel / self-host em container): @sparticuz/chromium-min baixa o "pack" do Chromium na
-//   primeira execução pra /tmp e reaproveita nas quentes. O pack fica fora do bundle de propósito
-//   (limite de tamanho de função da Vercel). CALENDARIOS_CHROMIUM_PACK_URL troca a origem (ex: um
-//   bucket próprio, mais perto da função).
+// - Linux (Vercel / self-host em container): @sparticuz/chromium traz o Chromium DENTRO do pacote npm
+//   (bin/chromium.br, ~67 MB) — instalado junto com o plugin, sem baixar nada em execução. Na primeira
+//   chamada ele descompacta para /tmp e reaproveita nas seguintes.
 // - Windows/macOS (dev local): Chrome/Edge instalado; CALENDARIOS_CHROME_PATH força um binário.
-const CHROMIUM_PACK_VERSION = "153.0.0";
-const DEFAULT_CHROMIUM_PACK_URL = `https://github.com/Sparticuz/chromium/releases/download/v${CHROMIUM_PACK_VERSION}/chromium-v${CHROMIUM_PACK_VERSION}-pack.x64.tar`;
+//
+// Bibliotecas do sistema (libnss3, libnspr4, libexpat…): o pacote leva as dele (bin/al2023.tar.br), mas
+// só as extrai e põe no LD_LIBRARY_PATH quando acha que está na AWS Lambda/Vercel (helper.js do pacote:
+// AWS_EXECUTION_ENV / VERCEL). Num container Debian/Ubuntu comum (Coolify, Docker) nenhuma das duas
+// existe, e o Chromium morre com "libnspr4.so: cannot open shared object file" (código 127). Por isso
+// o ramo Linux declara o ambiente ANTES de importar o pacote (a checagem roda na importação e de novo
+// em executablePath) e devolve a variável original logo depois. O LD_LIBRARY_PATH que o pacote ajusta
+// fica no processo e é herdado pelo Chromium que o puppeteer abre.
+// Se /tmp/chromium já existir de uma execução antiga sem as bibliotecas, o pacote o reaproveita e pula a
+// extração: reinicie/refaça o deploy do container (o /tmp novo começa vazio).
+const LAMBDA_ENV_FOR_BUNDLED_LIBS = "AWS_Lambda_nodejs22.x";
 
 const LOCAL_BROWSER_CANDIDATES = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -33,10 +41,23 @@ export async function launchPdfBrowser(): Promise<Browser> {
     return puppeteer.launch({ executablePath, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
   }
 
-  const chromium = (await import("@sparticuz/chromium-min")).default;
-  return puppeteer.launch({
-    args: chromium.args,
-    executablePath: await chromium.executablePath(process.env.CALENDARIOS_CHROMIUM_PACK_URL || DEFAULT_CHROMIUM_PACK_URL),
-    headless: true,
-  });
+  const { chromium, executablePath } = await loadBundledChromium();
+  return puppeteer.launch({ args: chromium.args, executablePath, headless: true });
+}
+
+type BundledChromium = { args: string[]; executablePath: () => Promise<string> };
+
+// Importa o pacote com o ambiente declarado e devolve a variável original no fim (nada de
+// AWS_EXECUTION_ENV vazando para o resto do processo, onde SDKs a usariam para se identificar).
+async function loadBundledChromium(): Promise<{ chromium: BundledChromium; executablePath: string }> {
+  const key = "AWS_EXECUTION_ENV";
+  const previous = process.env[key];
+  if (!previous) process.env[key] = LAMBDA_ENV_FOR_BUNDLED_LIBS;
+  try {
+    const chromium = (await import("@sparticuz/chromium")).default as BundledChromium;
+    return { chromium, executablePath: await chromium.executablePath() };
+  } finally {
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+  }
 }
