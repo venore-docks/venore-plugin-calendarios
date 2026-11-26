@@ -54,7 +54,7 @@ export function MonthGrid({ year, month, typesByDate, inheritedDates, schoolDays
               onClick={(event) => onPick(cell.date, { shift: event.shiftKey, add: event.ctrlKey || event.altKey || event.metaKey })}
               title={types?.map((type) => type.label).join(" + ")}
               className={cn(
-                "mx-auto flex size-7 items-center justify-center rounded-full transition-colors",
+                "mx-auto flex size-10 items-center justify-center rounded-full transition-colors lg:size-7",
                 !types && "hover:bg-muted",
                 !types && weekend && "text-destructive/70",
                 types && inheritedDates.has(cell.date) && "outline outline-1 outline-dashed outline-offset-1 outline-foreground/40",

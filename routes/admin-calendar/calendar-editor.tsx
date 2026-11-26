@@ -158,7 +158,7 @@ export function CalendarEditor({ view, initialMedia }: Props) {
       {readOnly && !calendar.isBase && <p className="text-sm text-muted-foreground">Você pode ver este calendário, mas não editá-lo.</p>}
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="flex-wrap">
+        <TabsList className="grid h-auto w-full grid-cols-3 gap-1 sm:inline-flex sm:w-fit sm:flex-wrap">
           <TabsTrigger value="dates">Datas</TabsTrigger>
           <TabsTrigger value="types">Categorias</TabsTrigger>
           <TabsTrigger value="ranges">Períodos</TabsTrigger>

@@ -31,6 +31,9 @@ function formatDay(date: string): string {
 export function DatesTab({ content, resolved, baseContent, onChange, readOnly, onCreateEvent }: Props) {
   const [brush, setBrush] = useState<Brush>({ kind: "type", key: resolved.markTypes[0]?.key ?? "" });
   const lastPicked = useRef<string | null>(null);
+  // Toque (sem Ctrl/Alt/Shift): "Somar categoria" e "Intervalo" fazem o papel dos modificadores.
+  const [additive, setAdditive] = useState(false);
+  const [rangeMode, setRangeMode] = useState(false);
 
   const typeByKey = useMemo(() => new Map(resolved.markTypes.map((type) => [type.key, type])), [resolved.markTypes]);
   const typesByDate = useMemo(() => {
@@ -56,12 +59,13 @@ export function DatesTab({ content, resolved, baseContent, onChange, readOnly, o
 
   const pick = (date: string, modifiers: { shift: boolean; add: boolean }) => {
     if (readOnly) return;
-    const dates = modifiers.shift && lastPicked.current ? datesBetween(lastPicked.current, date) : [date];
+    const useRange = modifiers.shift || rangeMode;
+    const dates = useRange && lastPicked.current ? datesBetween(lastPicked.current, date) : [date];
     let marks = content.marks;
     for (const target of dates) {
       // Pintar vários dias de uma vez: cada passo enxerga o resultado do anterior.
       const current = resolveContent({ ...content, marks }, baseContent).marks;
-      marks = paintDate(marks, baseContent, current, target, brush, { toggle: dates.length === 1, mode: modifiers.add ? "add" : "replace" });
+      marks = paintDate(marks, baseContent, current, target, brush, { toggle: dates.length === 1, mode: modifiers.add || additive ? "add" : "replace" });
     }
     lastPicked.current = date;
     setMarks(marks);
@@ -92,24 +96,29 @@ export function DatesTab({ content, resolved, baseContent, onChange, readOnly, o
                 key={type.key}
                 type="button"
                 onClick={() => setBrush({ kind: "type", key: type.key })}
-                className={cn("flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition", active ? "border-foreground bg-muted font-medium" : "hover:bg-muted")}
+                title={type.label}
+                className={cn("flex min-h-11 max-w-[10rem] items-center gap-2 rounded-full border px-3 py-1 text-sm transition sm:max-w-none lg:min-h-0", active ? "border-foreground bg-muted font-medium" : "hover:bg-muted")}
               >
-                <span className="size-3 rounded-full" style={{ backgroundColor: type.color }} />
-                {type.label}
+                <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: type.color }} />
+                <span className="truncate">{type.label}</span>
               </button>
             );
           })}
           <button
             type="button"
             onClick={() => setBrush({ kind: "erase" })}
-            className={cn("flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition", brush.kind === "erase" ? "border-foreground bg-muted font-medium" : "hover:bg-muted")}
+            className={cn("flex min-h-11 items-center gap-2 rounded-full border px-3 py-1 text-sm transition lg:min-h-0", brush.kind === "erase" ? "border-foreground bg-muted font-medium" : "hover:bg-muted")}
           >
             <Eraser className="size-4" />
             Borracha
           </button>
+          <div className="flex basis-full flex-wrap items-center gap-2">
+            <ModeToggle pressed={additive} onChange={setAdditive} label="Somar categoria" />
+            <ModeToggle pressed={rangeMode} onChange={setRangeMode} label="Intervalo" />
+          </div>
           <p className="basis-full text-xs text-muted-foreground">
-            Clique nos dias para pintar com o pincel escolhido (troca a categoria do dia); clicar de novo na mesma cor apaga. <b>Ctrl ou Alt + clique</b> soma uma
-            categoria ao dia (até 3 — o círculo sai repartido). Shift + clique pinta do último dia clicado até este.
+            Clique nos dias para pintar com o pincel escolhido (troca a categoria do dia); clicar de novo na mesma cor apaga. <b>Somar categoria</b> (ou Ctrl/Alt + clique) soma uma
+            categoria ao dia (até 3 — o círculo sai repartido). <b>Intervalo</b> (ou Shift + clique) pinta do último dia tocado até este.
             {baseContent && " Dias com aro tracejado têm categorias do calendário-base; o que você marca soma a elas (use a borracha ou o lixinho para tirar uma do base)."}
           </p>
         </CardContent>
@@ -235,6 +244,20 @@ export function DatesTab({ content, resolved, baseContent, onChange, readOnly, o
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+// Botão de alternância de 44 px para toque (substitui Ctrl/Alt/Shift no celular).
+function ModeToggle({ pressed, onChange, label }: { pressed: boolean; onChange: (value: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={() => onChange(!pressed)}
+      className={cn("min-h-11 rounded-full border px-3 py-1 text-sm transition lg:min-h-0", pressed ? "border-foreground bg-muted font-medium" : "hover:bg-muted")}
+    >
+      {label}
+    </button>
   );
 }
 
