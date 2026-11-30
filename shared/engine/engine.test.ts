@@ -76,6 +76,19 @@ describe("notas do mês", () => {
     expect(buildMonthNotes(value, "2026-02")).toEqual(["16 e 18 - Recesso", "17 - Carnaval"]);
   });
 
+  it("ordena as notas pelo primeiro dia, não pela categoria", () => {
+    const value = content({
+      marks: [
+        { date: "2026-02-05", type: "bimestre", label: "Início das aulas" },
+        { date: "2026-02-09", type: "feriado", label: "Carnaval" },
+        { date: "2026-02-03", type: "sabado", label: "Semana Pedagógica" },
+        { date: "2026-02-04", type: "sabado", label: "Semana Pedagógica" },
+        { date: "2026-02-03", type: "feriado", label: "Aula Magna" },
+      ],
+    });
+    expect(buildMonthNotes(value, "2026-02")).toEqual(["3 - Aula Magna", "3 e 4 - Semana Pedagógica", "5 - Início das aulas", "9 - Carnaval"]);
+  });
+
   it("override do mês substitui as notas geradas", () => {
     const value = content({ marks: [{ date: "2026-02-17", type: "feriado", label: "Carnaval" }], noteOverrides: { "2026-02": "Texto livre\n\nSegunda linha" } });
     expect(buildMonthNotes(value, "2026-02")).toEqual(["Texto livre", "Segunda linha"]);

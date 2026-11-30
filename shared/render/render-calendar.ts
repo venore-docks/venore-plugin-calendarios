@@ -185,19 +185,20 @@ function renderDisc(mode: Mode, assets: RenderAssets, discColor: string): string
   return `<div class="disc" style="left:${x - r}pt;top:${y - r}pt;width:${r * 2}pt;height:${r * 2}pt;background:${discColor}"><img src="${escapeHtml(assets.logo)}" alt="" style="max-width:${mode.logoScale * 100}%;max-height:${mode.logoScale * 100}%"></div>`;
 }
 
-// Notas dos meses: 5 pt / 6 pt de entrelinha, e encolhem (como no PDF do marketing, que desce até 4,66 pt)
+// Notas dos meses: 5,5 pt / 6,6 pt de entrelinha (um pouco maiores que as 5 pt do PDF do marketing), e encolhem (como no PDF do marketing, que desce até 4,66 pt)
 // quando o ano tem muito texto. O último texto termina em NOTES_BOTTOM (o original: no máx. 759 pt), deixando
 // ar até "TOTAL DE DIAS LETIVOS" (784 pt) e a assinatura (792 pt); entre as linhas de meses sobra ao menos MIN_ROW_GAP.
-const NOTE_FONT = 5;
-const NOTE_LINE = 6;
+const NOTE_FONT = 5.5;
+const NOTE_LINE = 6.6;
 const MIN_NOTE_SCALE = 0.8;
 const NOTES_BOTTOM = 762;
 const MIN_ROW_GAP = 8;
 
-// Altura estimada das notas de um mês, em linhas (nota longa quebra: ~44 caracteres por linha a 5 pt).
+// Altura estimada das notas de um mês, em linhas (nota longa quebra: ~44 caracteres por linha a 5 pt,
+// proporcionalmente menos com fonte maior).
 function noteLines(content: CalendarContent, month: YearMonth, scale: number): number {
   const key = `${month.year}-${String(month.month).padStart(2, "0")}`;
-  const perLine = 44 / scale;
+  const perLine = (44 * 5) / (NOTE_FONT * scale);
   return buildMonthNoteItems(content, key).reduce((lines, note) => lines + Math.max(1, Math.ceil(`${note.days} - ${note.text}`.length / perLine)), 0);
 }
 

@@ -45,7 +45,8 @@ export function buildMonthNoteItems(content: CalendarContent, yearMonth: string)
   }
 
   return [...groups.values()]
-    .sort((left, right) => left.typeIndex - right.typeIndex || Math.min(...left.days) - Math.min(...right.days))
+    // Ordem do mês (primeiro dia de cada nota); a categoria só desempata notas que começam no mesmo dia.
+    .sort((left, right) => Math.min(...left.days) - Math.min(...right.days) || left.typeIndex - right.typeIndex)
     .map((group) => ({ days: formatDayList(group.days), text: group.label, typeKey: group.typeKey }));
 }
 
